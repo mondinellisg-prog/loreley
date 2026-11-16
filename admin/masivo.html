@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestión Masiva | Loreley Cosméticos</title>
+
+  <link href="https://fonts.googleapis.com" rel="preconnect" />
+  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect" />
+  <link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400;600;700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              bg: '#faf9f6',
+              surface: '#ffffff',
+              low: '#f4f3f1',
+              primary: '#755933',
+              primaryHover: '#5b421e',
+              text: '#1a1c1a',
+              muted: '#605e5a',
+              border: '#e3e2e0'
+            }
+          },
+          fontFamily: {
+            headline: ['Epilogue', 'sans-serif'],
+            body: ['Inter', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-brand-bg text-brand-text font-body min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-white/90 backdrop-blur-md border-b border-brand-border sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <span class="font-headline font-bold text-xl tracking-tight text-brand-primary uppercase">LORELEY</span>
+        <span class="text-xs uppercase tracking-widest text-brand-muted bg-brand-low px-2.5 py-1 rounded-full font-medium">Gestión Masiva</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <a href="/admin/" class="text-xs font-medium text-brand-primary hover:underline flex items-center gap-1">
+          <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+          Volver al CMS
+        </a>
+        <a href="/" target="_blank" class="text-xs font-medium text-brand-muted hover:text-brand-text flex items-center gap-1">
+          <span class="material-symbols-outlined text-[18px]">open_in_new</span>
+          Ver Tienda
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 flex-1 space-y-6">
+
+    <!-- Alerta Global -->
+    <div id="globalAlert" class="hidden rounded-xl p-4 border text-sm flex items-start gap-3">
+      <span id="globalAlertIcon" class="material-symbols-outlined text-[20px] mt-0.5">info</span>
+      <div class="flex-1" id="globalAlertText"></div>
+      <button onclick="hideAlert()" class="opacity-60 hover:opacity-100">✕</button>
+    </div>
+
+    <!-- Pantalla de Login (si no hay token detectado) -->
+    <section id="authSection" class="bg-white rounded-2xl border border-brand-border p-6 sm:p-8 max-w-lg mx-auto shadow-sm">
+      <div class="flex items-center gap-3 mb-4">
+        <span class="material-symbols-outlined text-brand-primary text-3xl">key</span>
+        <div>
+          <h1 class="font-headline font-bold text-xl text-brand-text">Acceso de Administradora</h1>
+          <p class="text-xs text-brand-muted">Usa el mismo Token de GitHub que usás en Sveltia CMS.</p>
+        </div>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-brand-muted mb-1.5">Token de Acceso (GitHub)</label>
+          <input id="tokenInput" type="password" placeholder="ghp_..." class="w-full rounded-xl border-brand-border text-sm focus:border-brand-primary focus:ring-brand-primary" />
+        </div>
+        <button id="loginBtn" class="w-full bg-brand-primary hover:bg-brand-primaryHover text-white font-semibold py-3 rounded-xl text-sm transition flex items-center justify-center gap-2">
+          <span class="material-symbols-outlined text-[18px]">login</span>
+          Conectar con el Catálogo
+        </button>
+      </div>
+    </section>
+
+    <!-- Panel Principal (oculto hasta autenticar) -->
+    <div id="appSection" class="hidden space-y-6">
+
+      <!-- Barra de Estado -->
+      <div class="bg-white rounded-2xl border border-brand-border p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+        <div class="flex items-center gap-4">
+          <div class="w-10 h-10 rounded-full bg-brand-low flex items-center justify-center text-brand-primary">
+            <span class="material-symbols-outlined">inventory_2</span>
+          </div>
+          <div>
+            <p class="text-xs text-brand-muted uppercase tracking-wider font-semibold">Catálogo Conectado</p>
+            <p class="font-headline font-bold text-lg"><span id="totalProductsCount">0</span> productos · <span id="totalCategoriesCount">0</span> categorías</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="loadCatalogFromGitHub()" class="px-3.5 py-2 rounded-xl border border-brand-border text-xs font-medium hover:bg-brand-low transition flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[16px]">refresh</span>
+            Recargar datos
+          </button>
+          <button onclick="downloadBackup()" class="px-3.5 py-2 rounded-xl border border-brand-border text-xs font-medium hover:bg-brand-low transition flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[16px]">download</span>
+            Respaldo (.json)
+          </button>
+          <button onclick="logout()" class="px-3.5 py-2 rounded-xl border border-red-200 text-red-700 text-xs font-medium hover:bg-red-50 transition flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[16px]">logout</span>
+            Salir
+          </button>
+        </div>
+      </div>
+
+      <!-- Tabs de Herramientas -->
+      <div class="flex border-b border-brand-border gap-6">
+        <button id="tabBtnPercent" onclick="switchTab('percent')" class="pb-3 text-sm font-semibold border-b-2 border-brand-primary text-brand-primary flex items-center gap-2">
+          <span class="material-symbols-outlined text-[18px]">percent</span>
+          Aumento / Descuento Masivo
+        </button>
+        <button id="tabBtnCsv" onclick="switchTab('csv')" class="pb-3 text-sm font-semibold border-b-2 border-transparent text-brand-muted hover:text-brand-text flex items-center gap-2">
+          <span class="material-symbols-outlined text-[18px]">upload_file</span>
+          Importar Lista Nueva (CSV / Excel)
+        </button>
+      </div>
+
+      <!-- TAB 1: AUMENTO POR PORCENTAJE -->
+      <section id="tabPercent" class="space-y-6">
+        <div class="bg-white rounded-2xl border border-brand-border p-6 shadow-sm space-y-5">
+          <div>
+            <h2 class="font-headline font-bold text-lg">Ajustar precios por porcentaje</h2>
+            <p class="text-xs text-brand-muted mt-0.5">Ideal para actualizar por inflación. Usá números positivos para subir (ej: <strong>10</strong>) o negativos para descuentos (ej: <strong>-15</strong>).</p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-brand-muted mb-1.5">¿A qué productos aplicar?</label>
+              <select id="percentCategorySelect" class="w-full rounded-xl border-brand-border text-sm focus:border-brand-primary focus:ring-brand-primary">
+                <option value="todas">Todo el catálogo</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-brand-muted mb-1.5">Porcentaje (%)</label>
+              <input id="percentInput" type="number" step="0.5" value="10" class="w-full rounded-xl border-brand-border text-sm focus:border-brand-primary focus:ring-brand-primary" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-brand-muted mb-1.5">Redondeo de precios</label>
+              <select id="roundingSelect" class="w-full rounded-xl border-brand-border text-sm focus:border-brand-primary focus:ring-brand-primary">
+                <option value="100">Múltiplos de $100 (ej: $32.500)</option>
+                <option value="10">Múltiplos de $10 (ej: $32.450)</option>
+                <option value="1">Al peso exacto ($1)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-4 pt-2">
+            <button onclick="generatePercentPreview()" class="px-5 py-2.5 rounded-xl bg-brand-low hover:bg-brand-border text-brand-text font-semibold text-sm transition flex items-center gap-2">
+              <span class="material-symbols-outlined text-[18px]">visibility</span>
+              Previsualizar cambios
+            </button>
+
+            <button id="applyPercentBtn" onclick="applyPercentChanges()" class="hidden px-6 py-2.5 rounded-xl bg-brand-primary hover:bg-brand-primaryHover text-white font-semibold text-sm transition flex items-center gap-2 shadow-sm">
+              <span class="material-symbols-outlined text-[18px]">cloud_upload</span>
+              Confirmar y Publicar en la Tienda
+            </button>
+          </div>
+        </div>
+
+        <!-- Tabla Vista Previa Porcentaje -->
+        <div id="percentPreviewBox" class="hidden bg-white rounded-2xl border border-brand-border overflow-hidden shadow-sm">
+          <div class="p-4 bg-brand-low/70 border-b border-brand-border flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-brand-muted">Vista Previa (<span id="percentAffectedCount">0</span> productos afectados)</span>
+            <span class="text-xs text-brand-muted">Mostrando hasta 50 productos de ejemplo</span>
+          </div>
+          <div class="overflow-x-auto max-h-96">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-brand-low text-xs uppercase text-brand-muted sticky top-0">
+                <tr>
+                  <th class="px-4 py-3">Producto</th>
+                  <th class="px-4 py-3">Categoría</th>
+                  <th class="px-4 py-3 text-right">Precio Actual</th>
+                  <th class="px-4 py-3 text-right">Precio Nuevo</th>
+                </tr>
+              </thead>
+              <tbody id="percentPreviewBody" class="divide-y divide-brand-border"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: IMPORTAR CSV / EXCEL -->
+      <section id="tabCsv" class="hidden space-y-6">
+        <div class="bg-white rounded-2xl border border-brand-border p-6 shadow-sm space-y-5">
+          <div>
+            <h2 class="font-headline font-bold text-lg">Importar planilla nueva (Fusión Inteligente)</h2>
+            <p class="text-xs text-brand-muted mt-0.5">
+              Subí el archivo <strong>.csv</strong> (guardado como CSV desde Excel o Google Sheets). Se cruzarán los productos por su <strong>Código/ID</strong> para actualizar precios y sumar nuevos artículos sin perder tus fotos ni textos actuales.
+            </p>
+          </div>
+
+          <!-- Dropzone / File Input -->
+          <div class="border-2 border-dashed border-brand-border rounded-2xl p-6 text-center bg-brand-low/30 hover:bg-brand-low/60 transition">
+            <input id="csvFileInput" type="file" accept=".csv,.txt" class="hidden" />
+            <span class="material-symbols-outlined text-4xl text-brand-primary mb-2">description</span>
+            <p class="text-sm font-medium text-brand-text mb-1">Seleccioná tu archivo CSV o arrastralo acá</p>
+            <p class="text-xs text-brand-muted mb-4">Columnas esperadas: ID, nombre, ml/g, descripcion, precio, categoria, stock, imagen</p>
+            <button onclick="document.getElementById('csvFileInput').click()" class="px-5 py-2 rounded-xl bg-white border border-brand-border text-xs font-semibold hover:bg-brand-low transition shadow-sm">
+              Elegir archivo .CSV
+            </button>
+            <p id="selectedFileName" class="text-xs text-brand-primary font-semibold mt-3 hidden"></p>
+          </div>
+
+          <!-- Opciones de Fusión -->
+          <div class="bg-brand-low/50 rounded-xl p-4 space-y-2.5 border border-brand-border/60">
+            <p class="text-xs font-semibold uppercase tracking-wider text-brand-muted mb-1">Opciones de protección de datos</p>
+            <label class="flex items-center gap-2.5 text-sm cursor-pointer">
+              <input id="optKeepMedia" type="checkbox" checked class="rounded border-brand-border text-brand-primary focus:ring-brand-primary" />
+              <span><strong>Conservar mis fotos, descripciones y categorías actuales</strong> en productos que ya existen (Recomendado)</span>
+            </label>
+            <label class="flex items-center gap-2.5 text-sm cursor-pointer">
+              <input id="optUpdateNameStock" type="checkbox" class="rounded border-brand-border text-brand-primary focus:ring-brand-primary" />
+              <span>Actualizar también el <strong>nombre y estado de stock</strong> según la planilla nueva</span>
+            </label>
+            <label class="flex items-center gap-2.5 text-sm cursor-pointer">
+              <input id="optMissingOutOfStock" type="checkbox" class="rounded border-brand-border text-brand-primary focus:ring-brand-primary" />
+              <span>Marcar como <strong>"Sin Stock"</strong> los productos actuales que ya no vengan en la planilla nueva</span>
+            </label>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <button onclick="analyzeCsvFile()" class="px-5 py-2.5 rounded-xl bg-brand-low hover:bg-brand-border text-brand-text font-semibold text-sm transition flex items-center gap-2">
+              <span class="material-symbols-outlined text-[18px]">compare_arrows</span>
+              Analizar diferencias
+            </button>
+
+            <button id="applyCsvBtn" onclick="applyCsvMerge()" class="hidden px-6 py-2.5 rounded-xl bg-brand-primary hover:bg-brand-primaryHover text-white font-semibold text-sm transition flex items-center gap-2 shadow-sm">
+              <span class="material-symbols-outlined text-[18px]">cloud_upload</span>
+              Confirmar Importación y Publicar
+            </button>
+          </div>
+        </div>
+
+        <!-- Resumen y Vista Previa CSV -->
+        <div id="csvPreviewBox" class="hidden space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-white rounded-xl border border-brand-border p-4">
+              <p class="text-xs text-brand-muted uppercase font-semibold">Precios / Datos Actualizados</p>
+              <p id="csvUpdatedCount" class="font-headline font-bold text-2xl text-brand-primary mt-1">0</p>
+            </div>
+            <div class="bg-white rounded-xl border border-brand-border p-4">
+              <p class="text-xs text-brand-muted uppercase font-semibold">Productos Nuevos</p>
+              <p id="csvAddedCount" class="font-headline font-bold text-2xl text-emerald-700 mt-1">0</p>
+            </div>
+            <div class="bg-white rounded-xl border border-brand-border p-4">
+              <p class="text-xs text-brand-muted uppercase font-semibold">Sin Cambios</p>
+              <p id="csvUnchangedCount" class="font-headline font-bold text-2xl text-brand-muted mt-1">0</p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-brand-border overflow-hidden shadow-sm">
+            <div class="p-4 bg-brand-low/70 border-b border-brand-border">
+              <span class="text-xs font-semibold uppercase tracking-wider text-brand-muted">Detalle de cambios detectados (hasta 60 primeros)</span>
+            </div>
+            <div class="overflow-x-auto max-h-96">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-brand-low text-xs uppercase text-brand-muted sticky top-0">
+                  <tr>
+                    <th class="px-4 py-3">Acción</th>
+                    <th class="px-4 py-3">Código</th>
+                    <th class="px-4 py-3">Producto</th>
+                    <th class="px-4 py-3 text-right">Precio Anterior</th>
+                    <th class="px-4 py-3 text-right">Precio Nuevo</th>
+                  </tr>
+                </thead>
+                <tbody id="csvPreviewBody" class="divide-y divide-brand-border"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    // CONFIGURACIÓN DEL REPOSITORIO
+    const GITHUB_OWNER = 'mondinellisg-prog';
+    const GITHUB_REPO = 'loreley';
+    const GITHUB_BRANCH = 'main';
+    const CATALOG_PATH = 'content/catalogo.json';
+    const CATEGORIES_PATH = 'content/categorias.json';
+
+    let authToken = '';
+    let catalogSha = '';
+    let catalogIsWrappedObject = false;
+    let currentProducts = [];
+    let currentCategories = [];
+    let pendingPercentProducts = null;
+    let pendingCsvProducts = null;
+    let loadedCsvText = '';
+
+    // UTILIDADES SEGURIDAD Y FORMATO
+    function escapeHTML(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    const formatARS = (val) => '$' + (Number(val) || 0).toLocaleString('es-AR');
+
+    function normalizeText(text) {
+      if (!text) return '';
+      return String(text).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function decodeBase64UTF8(b64) {
+      const binString = atob(b64.replace(/\s/g, ''));
+      const bytes = Uint8Array.from(binString, m => m.codePointAt(0));
+      return new TextDecoder().decode(bytes);
+    }
+
+    function encodeBase64UTF8(str) {
+      const bytes = new TextEncoder().encode(str);
+      let binString = '';
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        binString += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+      }
+      return btoa(binString);
+    }
+
+    function showAlert(msg, type = 'info') {
+      const box = document.getElementById('globalAlert');
+      const icon = document.getElementById('globalAlertIcon');
+      const text = document.getElementById('globalAlertText');
+
+      box.className = 'rounded-xl p-4 border text-sm flex items-start gap-3';
+      if (type === 'success') {
+        box.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-900');
+        icon.textContent = 'check_circle';
+      } else if (type === 'error') {
+        box.classList.add('bg-red-50', 'border-red-200', 'text-red-900');
+        icon.textContent = 'error';
+      } else {
+        box.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-900');
+        icon.textContent = 'info';
+      }
+      text.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    function hideAlert() {
+      document.getElementById('globalAlert').classList.add('hidden');
+    }
+
+    // AUTENTICACIÓN Y GITHUB API
+    async function githubRequest(endpoint, options = {}) {
+      const url = `https://api.github.com${endpoint}`;
+      const res = await fetch(url, {
+        ...options,
+        cache: 'no-store',
+        headers: {
+          'Accept': 'application/vnd.github+json',
+          'Authorization': `Bearer ${authToken}`,
+          'Content-Type': 'application/json',
+          ...(options.headers || {})
+        }
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.message || `Error HTTP ${res.status}`);
+      }
+      return res.json();
+    }
+
+    async function fetchFileFromGitHub(filePath) {
+      const data = await githubRequest(`/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${filePath}?ref=${GITHUB_BRANCH}`);
+      let rawContent = '';
+      if (data.content) {
+        rawContent = decodeBase64UTF8(data.content);
+      } else if (data.sha) {
+        // Fallback para archivos > 1MB
+        const blob = await githubRequest(`/repos/${GITHUB_OWNER}/${GITHUB_REPO}/git/blobs/${data.sha}`);
+        rawContent = decodeBase64UTF8(blob.content);
+      }
+      return { content: rawContent, sha: data.sha };
+    }
+
+    async function saveFileToGitHub(filePath, jsonContentString, sha, commitMessage) {
+      const body = {
+        message: commitMessage,
+        content: encodeBase64UTF8(jsonContentString),
+        sha: sha,
+        branch: GITHUB_BRANCH
+      };
+      const result = await githubRequest(`/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${filePath}`, {
+        method: 'PUT',
+        body: JSON.stringify(body)
+      });
+      return result.content.sha;
+    }
+
+    function tryAutoDetectToken() {
+      // 1. Intentar leer el token guardado por Sveltia CMS en el mismo dominio
+      try {
+        const sveltiaUser = JSON.parse(localStorage.getItem('sveltia-cms.user') || 'null');
+        if (sveltiaUser && sveltiaUser.token) return sveltiaUser.token;
+      } catch (e) {}
+
+      // 2. Fallback token propio
+      return localStorage.getItem('loreley_masivo_token') || '';
+    }
+
+    async function authenticate(tokenToTest) {
+      const btn = document.getElementById('loginBtn');
+      btn.disabled = true;
+      btn.textContent = 'Verificando acceso...';
+      hideAlert();
+
+      try {
+        authToken = tokenToTest.trim();
+        const repo = await githubRequest(`/repos/${GITHUB_OWNER}/${GITHUB_REPO}`);
+        if (!repo.permissions || !repo.permissions.push) {
+          throw new Error('Tu token no tiene permisos de escritura (repo) en este repositorio.');
+        }
+
+        localStorage.setItem('loreley_masivo_token', authToken);
+        document.getElementById('authSection').classList.add('hidden');
+        document.getElementById('appSection').classList.remove('hidden');
+        await loadCatalogFromGitHub();
+      } catch (err) {
+        authToken = '';
+        localStorage.removeItem('loreley_masivo_token');
+        showAlert(`No se pudo conectar: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span class="material-symbols-outlined text-[18px]">login</span> Conectar con el Catálogo';
+      }
+    }
+
+    function logout() {
+      authToken = '';
+      localStorage.removeItem('loreley_masivo_token');
+      document.getElementById('tokenInput').value = '';
+      document.getElementById('appSection').classList.add('hidden');
+      document.getElementById('authSection').classList.remove('hidden');
+      hideAlert();
+    }
+
+    async function loadCatalogFromGitHub() {
+      try {
+        const [catFile, categoriesFile] = await Promise.all([
+          fetchFileFromGitHub(CATALOG_PATH),
+          fetchFileFromGitHub(CATEGORIES_PATH).catch(() => null)
+        ]);
+
+        catalogSha = catFile.sha;
+        const parsedCatalog = JSON.parse(catFile.content);
+        if (Array.isArray(parsedCatalog)) {
+          catalogIsWrappedObject = false;
+          currentProducts = parsedCatalog;
+        } else {
+          catalogIsWrappedObject = true;
+          currentProducts = parsedCatalog.productos || [];
+        }
+
+        if (categoriesFile) {
+          currentCategories = JSON.parse(categoriesFile.content) || [];
+        } else {
+          const unique = [...new Set(currentProducts.map(p => p.categoria).filter(Boolean))];
+          currentCategories = unique.map(c => ({ id: c, nombre: c }));
+        }
+
+        populateCategoriesSelect();
+        document.getElementById('totalProductsCount').textContent = currentProducts.length;
+        document.getElementById('totalCategoriesCount').textContent = currentCategories.length;
+
+        // Limpiar vistas previas anteriores
+        document.getElementById('percentPreviewBox').classList.add('hidden');
+        document.getElementById('applyPercentBtn').classList.add('hidden');
+        document.getElementById('csvPreviewBox').classList.add('hidden');
+        document.getElementById('applyCsvBtn').classList.add('hidden');
+      } catch (err) {
+        showAlert(`Error al leer los archivos de GitHub: ${err.message}`, 'error');
+      }
+    }
+
+    function populateCategoriesSelect() {
+      const sel = document.getElementById('percentCategorySelect');
+      sel.innerHTML = '<option value="todas">Todo el catálogo (' + currentProducts.length + ' productos)</option>';
+      currentCategories.forEach(cat => {
+        const opt = document.createElement('option');
+        opt.value = cat.id;
+        opt.textContent = cat.nombre || cat.id;
+        sel.appendChild(opt);
+      });
+    }
+
+    function switchTab(tabName) {
+      const isPercent = tabName === 'percent';
+      document.getElementById('tabPercent').classList.toggle('hidden', !isPercent);
+      document.getElementById('tabCsv').classList.toggle('hidden', isPercent);
+
+      const btnP = document.getElementById('tabBtnPercent');
+      const btnC = document.getElementById('tabBtnCsv');
+      if (isPercent) {
+        btnP.className = 'pb-3 text-sm font-semibold border-b-2 border-brand-primary text-brand-primary flex items-center gap-2';
+        btnC.className = 'pb-3 text-sm font-semibold border-b-2 border-transparent text-brand-muted hover:text-brand-text flex items-center gap-2';
+      } else {
+        btnC.className = 'pb-3 text-sm font-semibold border-b-2 border-brand-primary text-brand-primary flex items-center gap-2';
+        btnP.className = 'pb-3 text-sm font-semibold border-b-2 border-transparent text-brand-muted hover:text-brand-text flex items-center gap-2';
+      }
+    }
+
+    function downloadBackup() {
+      const payload = catalogIsWrappedObject ? { productos: currentProducts } : currentProducts;
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      const date = new Date().toISOString().slice(0, 10);
+      a.href = URL.createObjectURL(blob);
+      a.download = `respaldo-catalogo-${date}.json`;
+      a.click();
+    }
+
+    // LÓGICA TAB 1: AUMENTO POR PORCENTAJE
+    function generatePercentPreview() {
+      hideAlert();
+      const targetCat = document.getElementById('percentCategorySelect').value;
+      const pct = parseFloat(document.getElementById('percentInput').value);
+      const roundTo = parseInt(document.getElementById('roundingSelect').value, 10);
+
+      if (isNaN(pct) || pct === 0) {
+        return showAlert('Ingresá un porcentaje válido distinto de 0.', 'error');
+      }
+
+      const multiplier = 1 + (pct / 100);
+      const previewRows = [];
+      let affectedCount = 0;
+
+      pendingPercentProducts = currentProducts.map(prod => {
+        const matchesCat = targetCat === 'todas' || normalizeText(prod.categoria) === normalizeText(targetCat);
+        if (!matchesCat) return prod;
+
+        affectedCount++;
+        const oldPrice = Number(prod.precio) || 0;
+        const newPrice = Math.max(0, Math.round((oldPrice * multiplier) / roundTo) * roundTo);
+
+        if (previewRows.length < 50) {
+          previewRows.push({
+            nombre: prod.nombre,
+            categoria: prod.categoria,
+            oldPrice,
+            newPrice
+          });
+        }
+
+        return { ...prod, precio: newPrice };
+      });
+
+      if (affectedCount === 0) {
+        return showAlert('No hay productos en esa categoría para actualizar.', 'info');
+      }
+
+      document.getElementById('percentAffectedCount').textContent = affectedCount;
+      document.getElementById('percentPreviewBody').innerHTML = previewRows.map(r => `
+        <tr>
+          <td class="px-4 py-2.5 font-medium">${escapeHTML(r.nombre)}</td>
+          <td class="px-4 py-2.5 text-xs text-brand-muted uppercase">${escapeHTML(r.categoria)}</td>
+          <td class="px-4 py-2.5 text-right text-brand-muted">${formatARS(r.oldPrice)}</td>
+          <td class="px-4 py-2.5 text-right font-bold text-brand-primary">${formatARS(r.newPrice)}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('percentPreviewBox').classList.remove('hidden');
+      document.getElementById('applyPercentBtn').classList.remove('hidden');
+    }
+
+    async function applyPercentChanges() {
+      if (!pendingPercentProducts) return;
+      const pct = document.getElementById('percentInput').value;
+      const cat = document.getElementById('percentCategorySelect').value;
+      const affected = document.getElementById('percentAffectedCount').textContent;
+
+      if (!confirm(`¿Confirmás publicar el ajuste del ${pct}% en ${affected} productos?`)) return;
+
+      const btn = document.getElementById('applyPercentBtn');
+      btn.disabled = true;
+      btn.textContent = 'Publicando en GitHub...';
+
+      try {
+        const payload = catalogIsWrappedObject ? { productos: pendingPercentProducts } : pendingPercentProducts;
+        const jsonString = JSON.stringify(payload, null, 2);
+        const msg = `chore: ajuste de precios (${pct}% en ${cat}) desde admin masivo`;
+
+        catalogSha = await saveFileToGitHub(CATALOG_PATH, jsonString, catalogSha, msg);
+        currentProducts = pendingPercentProducts;
+        pendingPercentProducts = null;
+
+        document.getElementById('applyPercentBtn').classList.add('hidden');
+        document.getElementById('percentPreviewBox').classList.add('hidden');
+        showAlert('¡Precios actualizados con éxito! Tu tienda pública se actualizará automáticamente en unos 15-20 segundos.', 'success');
+      } catch (err) {
+        showAlert(`Error al guardar en GitHub: ${err.message}. Si alguien editó recién, tocá "Recargar datos" e intentá de nuevo.`, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span class="material-symbols-outlined text-[18px]">cloud_upload</span> Confirmar y Publicar en la Tienda';
+      }
+    }
+
+
+
+// LÓGICA TAB 2: PARSER E IMPORTADOR INTELIGENTE DE CSV
+    function detectDelimiter(headerLine) {
+      const commas = (headerLine.match(/,/g) || []).length;
+      const semis = (headerLine.match(/;/g) || []).length;
+      return semis > commas ? ';' : ',';
+    }
+
+    function parseCSV(text) {
+      const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim() !== '');
+      if (lines.length < 2) return [];
+
+      const sep = detectDelimiter(lines[0]);
+
+      function splitLine(line) {
+        const result = [];
+        let cur = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const c = line[i];
+          if (c === '"') {
+            if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+            else { inQuotes = !inQuotes; }
+          } else if (c === sep && !inQuotes) {
+            result.push(cur.trim());
+            cur = '';
+          } else {
+            cur += c;
+          }
+        }
+        result.push(cur.trim());
+        return result;
+      }
+
+      const headers = splitLine(lines[0]).map(h => normalizeText(h));
+      const idxId = headers.findIndex(h => h === 'id' || h === 'codigo' || h === 'sku');
+      const idxNombre = headers.findIndex(h => h === 'nombre' || h === 'producto' || h === 'titulo');
+      const idxMedida = headers.findIndex(h => h.includes('ml') || h.includes('medida') || h.includes('contenido'));
+      const idxDesc = headers.findIndex(h => h.includes('desc'));
+      const idxPrecio = headers.findIndex(h => h.includes('precio') || h.includes('valor'));
+      const idxCat = headers.findIndex(h => h.includes('cat'));
+      const idxStock = headers.findIndex(h => h.includes('stock') || h.includes('estado'));
+      const idxImg = headers.findIndex(h => h.includes('img') || h.includes('imagen') || h.includes('foto'));
+
+      const rows = [];
+      for (let i = 1; i < lines.length; i++) {
+        const cols = splitLine(lines[i]);
+        const id = cols[idxId >= 0 ? idxId : 0] || '';
+        const nombre = cols[idxNombre >= 0 ? idxNombre : 1] || '';
+        if (!id && !nombre) continue;
+
+        const rawMedida = cols[idxMedida >= 0 ? idxMedida : 2] || '';
+        const medida = rawMedida
+          ? (rawMedida.toLowerCase().includes('ml') || rawMedida.toLowerCase().includes('g') ? rawMedida : `${rawMedida} ml/g`)
+          : '';
+
+        const descripcion = cols[idxDesc >= 0 ? idxDesc : 3] || '';
+        const precio = cleanArgentinePrice(cols[idxPrecio >= 0 ? idxPrecio : 4]);
+        const categoria = normalizeText(cols[idxCat >= 0 ? idxCat : 5] || '');
+        const rawStock = normalizeText(cols[idxStock >= 0 ? idxStock : 6] || 'con stock');
+        const stock = (rawStock.includes('sin') || rawStock.includes('agotado') || rawStock === 'no') ? 'sin stock' : 'con stock';
+
+        let rawImg = cols[idxImg >= 0 ? idxImg : 7] || `${id}.jpg`;
+        if (rawImg && !rawImg.includes('/') && !rawImg.startsWith('http')) {
+          rawImg = `assets/productos/${rawImg}`;
+        }
+
+        rows.push({ id: String(id), nombre, medida, descripcion, precio, categoria, stock, imagen: rawImg });
+      }
+      return rows;
+    }
+
+    function cleanArgentinePrice(val) {
+      if (typeof val === 'number') return Math.round(val);
+      if (!val) return 0;
+      let s = String(val).trim().replace(/[^\d.,]/g, '');
+      if (/,\d{1,2}$/.test(s)) s = s.replace(/,\d{1,2}$/, '');
+      if (/\.\d{1,2}$/.test(s)) s = s.replace(/\.\d{1,2}$/, '');
+      return parseInt(s.replace(/[.,]/g, ''), 10) || 0;
+    }
+
+    document.getElementById('csvFileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const label = document.getElementById('selectedFileName');
+      label.textContent = `Archivo seleccionado: ${file.name}`;
+      label.classList.remove('hidden');
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        loadedCsvText = ev.target.result;
+        analyzeCsvFile();
+      };
+      reader.readAsText(file, 'UTF-8');
+    });
+
+    function analyzeCsvFile() {
+      hideAlert();
+      if (!loadedCsvText) {
+        return showAlert('Primero seleccioná un archivo .CSV desde tu computadora.', 'error');
+      }
+
+      const incoming = parseCSV(loadedCsvText);
+      if (incoming.length === 0) {
+        return showAlert('No se pudieron leer productos válidos en ese archivo CSV.', 'error');
+      }
+
+      const keepMedia = document.getElementById('optKeepMedia').checked;
+      const updateNameStock = document.getElementById('optUpdateNameStock').checked;
+      const missingOutOfStock = document.getElementById('optMissingOutOfStock').checked;
+
+      // Mapear existentes por ID (manejar posibles IDs repetidos conservando orden)
+      const existingMap = new Map();
+      currentProducts.forEach((p, idx) => {
+        const key = String(p.id).trim();
+        if (!existingMap.has(key)) existingMap.set(key, []);
+        existingMap.get(key).push(idx);
+      });
+
+      const merged = currentProducts.map(p => ({ ...p }));
+      const seenIncomingIds = new Set();
+      const diffRows = [];
+      let updatedCount = 0;
+      let addedCount = 0;
+      let unchangedCount = 0;
+
+      incoming.forEach(inc => {
+        const key = String(inc.id).trim();
+        seenIncomingIds.add(key);
+
+        if (existingMap.has(key)) {
+          const indices = existingMap.get(key);
+          indices.forEach(idx => {
+            const old = merged[idx];
+            const priceChanged = old.precio !== inc.precio;
+            const nameChanged = updateNameStock && old.nombre !== inc.nombre;
+            const stockChanged = updateNameStock && old.stock !== inc.stock;
+
+            const updatedItem = {
+              ...old,
+              precio: inc.precio || old.precio,
+              nombre: updateNameStock && inc.nombre ? inc.nombre : old.nombre,
+              stock: updateNameStock ? inc.stock : old.stock,
+              medida: keepMedia ? (old.medida || inc.medida) : (inc.medida || old.medida),
+              descripcion: keepMedia ? (old.descripcion || inc.descripcion) : inc.descripcion,
+              categoria: keepMedia ? (old.categoria || inc.categoria) : (inc.categoria || old.categoria),
+              imagen: keepMedia ? (old.imagen || inc.imagen) : (inc.imagen || old.imagen)
+            };
+
+            merged[idx] = updatedItem;
+
+            if (priceChanged || nameChanged || stockChanged) {
+              updatedCount++;
+              if (diffRows.length < 60) {
+                diffRows.push({ type: 'ACTUALIZADO', id: old.id, nombre: updatedItem.nombre, oldPrice: old.precio, newPrice: updatedItem.precio });
+              }
+            } else {
+              unchangedCount++;
+            }
+          });
+        } else {
+          merged.push(inc);
+          addedCount++;
+          if (diffRows.length < 60) {
+            diffRows.push({ type: 'NUEVO', id: inc.id, nombre: inc.nombre, oldPrice: null, newPrice: inc.precio });
+          }
+        }
+      });
+
+      if (missingOutOfStock) {
+        merged.forEach(p => {
+          if (!seenIncomingIds.has(String(p.id).trim()) && p.stock !== 'sin stock') {
+            p.stock = 'sin stock';
+            updatedCount++;
+            if (diffRows.length < 60) {
+              diffRows.push({ type: 'SIN STOCK', id: p.id, nombre: p.nombre, oldPrice: p.precio, newPrice: p.precio });
+            }
+          }
+        });
+      }
+
+      pendingCsvProducts = merged;
+
+      document.getElementById('csvUpdatedCount').textContent = updatedCount;
+      document.getElementById('csvAddedCount').textContent = addedCount;
+      document.getElementById('csvUnchangedCount').textContent = unchangedCount;
+
+      document.getElementById('csvPreviewBody').innerHTML = diffRows.length > 0
+        ? diffRows.map(r => {
+            const badge = r.type === 'NUEVO'
+              ? 'bg-emerald-100 text-emerald-800'
+              : r.type === 'SIN STOCK'
+                ? 'bg-red-100 text-red-800'
+                : 'bg-amber-100 text-amber-800';
+            return `
+              <tr>
+                <td class="px-4 py-2.5"><span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${badge}">${r.type}</span></td>
+                <td class="px-4 py-2.5 text-xs text-brand-muted">${escapeHTML(r.id)}</td>
+                <td class="px-4 py-2.5 font-medium">${escapeHTML(r.nombre)}</td>
+                <td class="px-4 py-2.5 text-right text-brand-muted">${r.oldPrice !== null ? formatARS(r.oldPrice) : '—'}</td>
+                <td class="px-4 py-2.5 text-right font-bold text-brand-primary">${formatARS(r.newPrice)}</td>
+              </tr>
+            `;
+          }).join('')
+        : '<tr><td colspan="5" class="px-4 py-8 text-center text-brand-muted">No se detectaron diferencias respecto al catálogo actual.</td></tr>';
+
+      document.getElementById('csvPreviewBox').classList.remove('hidden');
+      document.getElementById('applyCsvBtn').classList.toggle('hidden', updatedCount === 0 && addedCount === 0);
+    }
+
+    async function applyCsvMerge() {
+      if (!pendingCsvProducts) return;
+      const updated = document.getElementById('csvUpdatedCount').textContent;
+      const added = document.getElementById('csvAddedCount').textContent;
+
+      if (!confirm(`¿Confirmás publicar la importación? (${updated} actualizados, ${added} nuevos)`)) return;
+
+      const btn = document.getElementById('applyCsvBtn');
+      btn.disabled = true;
+      btn.textContent = 'Publicando en GitHub...';
+
+      try {
+        const payload = catalogIsWrappedObject ? { productos: pendingCsvProducts } : pendingCsvProducts;
+        const jsonString = JSON.stringify(payload, null, 2);
+        const msg = `chore: importacion CSV (${updated} actualizados, ${added} nuevos)`;
+
+        catalogSha = await saveFileToGitHub(CATALOG_PATH, jsonString, catalogSha, msg);
+        currentProducts = pendingCsvProducts;
+        pendingCsvProducts = null;
+
+        document.getElementById('totalProductsCount').textContent = currentProducts.length;
+        document.getElementById('applyCsvBtn').classList.add('hidden');
+        document.getElementById('csvPreviewBox').classList.add('hidden');
+        showAlert('¡Catálogo importado y guardado con éxito! La tienda se actualizará en 15-20 segundos.', 'success');
+      } catch (err) {
+        showAlert(`Error al publicar: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span class="material-symbols-outlined text-[18px]">cloud_upload</span> Confirmar Importación y Publicar';
+      }
+    }
+
+    // INICIALIZACIÓN
+    document.getElementById('loginBtn').addEventListener('click', () => {
+      const val = document.getElementById('tokenInput').value;
+      if (!val.trim()) return showAlert('Pegá tu Token de GitHub para continuar.', 'error');
+      authenticate(val);
+    });
+
+    const detected = tryAutoDetectToken();
+    if (detected) {
+      authenticate(detected);
+    }
+  </script>
+</body>
+
+
+
+</html>
