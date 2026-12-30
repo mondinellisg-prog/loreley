@@ -204,7 +204,7 @@
           <div>
             <h2 class="font-headline font-bold text-lg">Importar planilla nueva (Fusión Inteligente)</h2>
             <p class="text-xs text-brand-muted mt-0.5">
-              Subí el archivo <strong>.csv</strong> (guardado como CSV desde Excel o Google Sheets). Se cruzarán los productos por su <strong>Código/ID</strong> para actualizar precios y sumar nuevos artículos sin perder tus fotos ni textos actuales.
+              Subí cualquier archivo <strong>.csv</strong> de Excel o Google Sheets. Vas a poder confirmar qué columna corresponde a cada dato antes de aplicar los cambios.
             </p>
           </div>
 
@@ -212,24 +212,70 @@
           <div class="border-2 border-dashed border-brand-border rounded-2xl p-6 text-center bg-brand-low/30 hover:bg-brand-low/60 transition">
             <input id="csvFileInput" type="file" accept=".csv,.txt" class="hidden" />
             <span class="material-symbols-outlined text-4xl text-brand-primary mb-2">description</span>
-            <p class="text-sm font-medium text-brand-text mb-1">Seleccioná tu archivo CSV o arrastralo acá</p>
-            <p class="text-xs text-brand-muted mb-4">Columnas esperadas: ID, nombre, ml/g, descripcion, precio, categoria, stock, imagen</p>
+            <p class="text-sm font-medium text-brand-text mb-1">Seleccioná tu archivo CSV</p>
+            <p class="text-xs text-brand-muted mb-4">Compatible con separadores por coma (,) o punto y coma (;)</p>
             <button onclick="document.getElementById('csvFileInput').click()" class="px-5 py-2 rounded-xl bg-white border border-brand-border text-xs font-semibold hover:bg-brand-low transition shadow-sm">
               Elegir archivo .CSV
             </button>
             <p id="selectedFileName" class="text-xs text-brand-primary font-semibold mt-3 hidden"></p>
           </div>
 
+          <!-- Mapeo Visual de Columnas -->
+          <div id="csvMappingBox" class="hidden bg-brand-low/40 rounded-xl p-4 sm:p-5 border border-brand-border space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border pb-2.5">
+              <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-brand-text">1. Asignar columnas del archivo</h3>
+                <p class="text-[11px] text-brand-muted">Auto-detectamos lo que pudimos; corregí cualquiera si hace falta.</p>
+              </div>
+              <span id="csvMetaInfo" class="text-[11px] font-semibold text-brand-primary bg-white px-2.5 py-1 rounded-full border border-brand-border"></span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              <div>
+                <label class="block font-semibold text-brand-text mb-1">Código / ID *</label>
+                <select id="mapId" class="w-full rounded-lg border-brand-border text-xs focus:border-brand-primary focus:ring-brand-primary"></select>
+              </div>
+              <div>
+                <label class="block font-semibold text-brand-text mb-1">Precio *</label>
+                <select id="mapPrice" class="w-full rounded-lg border-brand-border text-xs focus:border-brand-primary focus:ring-brand-primary"></select>
+              </div>
+              <div>
+                <label class="block font-semibold text-brand-muted mb-1">Nombre (Opcional)</label>
+                <select id="mapName" class="w-full rounded-lg border-brand-border text-xs focus:border-brand-primary focus:ring-brand-primary"></select>
+              </div>
+              <div>
+                <label class="block font-semibold text-brand-muted mb-1">Stock (Opcional)</label>
+                <select id="mapStock" class="w-full rounded-lg border-brand-border text-xs focus:border-brand-primary focus:ring-brand-primary"></select>
+              </div>
+              <div>
+                <label class="block font-semibold text-brand-muted mb-1">Categoría (Opcional)</label>
+                <select id="mapCat" class="w-full rounded-lg border-brand-border text-xs focus:border-brand-primary focus:ring-brand-primary"></select>
+              </div>
+              <div>
+                <label class="block font-semibold text-brand-muted mb-1">Medida ml/g (Opcional)</label>
+                <select id="mapMedida" class="w-full rounded-lg border-brand-border text-xs focus:border-brand-primary focus:ring-brand-primary"></select>
+              </div>
+              <div>
+                <label class="block font-semibold text-brand-muted mb-1">Descripción (Opcional)</label>
+                <select id="mapDesc" class="w-full rounded-lg border-brand-border text-xs focus:border-brand-primary focus:ring-brand-primary"></select>
+              </div>
+              <div>
+                <label class="block font-semibold text-brand-muted mb-1">Imagen (Opcional)</label>
+                <select id="mapImg" class="w-full rounded-lg border-brand-border text-xs focus:border-brand-primary focus:ring-brand-primary"></select>
+              </div>
+            </div>
+          </div>
+
           <!-- Opciones de Fusión -->
           <div class="bg-brand-low/50 rounded-xl p-4 space-y-2.5 border border-brand-border/60">
-            <p class="text-xs font-semibold uppercase tracking-wider text-brand-muted mb-1">Opciones de protección de datos</p>
+            <p class="text-xs font-semibold uppercase tracking-wider text-brand-muted mb-1">2. Opciones de protección de datos</p>
             <label class="flex items-center gap-2.5 text-sm cursor-pointer">
               <input id="optKeepMedia" type="checkbox" checked class="rounded border-brand-border text-brand-primary focus:ring-brand-primary" />
               <span><strong>Conservar mis fotos, descripciones y categorías actuales</strong> en productos que ya existen (Recomendado)</span>
             </label>
             <label class="flex items-center gap-2.5 text-sm cursor-pointer">
               <input id="optUpdateNameStock" type="checkbox" class="rounded border-brand-border text-brand-primary focus:ring-brand-primary" />
-              <span>Actualizar también el <strong>nombre y estado de stock</strong> según la planilla nueva</span>
+              <span>Actualizar también el <strong>nombre y estado de stock</strong> si vienen en la planilla</span>
             </label>
             <label class="flex items-center gap-2.5 text-sm cursor-pointer">
               <input id="optMissingOutOfStock" type="checkbox" class="rounded border-brand-border text-brand-primary focus:ring-brand-primary" />
@@ -288,7 +334,6 @@
           </div>
         </div>
       </section>
-
     </div>
   </main>
 
