@@ -3062,7 +3062,7 @@
   },
   {
     "id": "518172404",
-    "nombre": "Juicy Lasting Lacatint - Tasty Pink",
+    "nombre": "Juicy Lasting Lacatint - Cherry",
     "medida": "2.6 ml/g",
     "descripcion": "",
     "precio": 38600,
@@ -3566,6 +3566,16 @@
     "medida": "10 ml/g",
     "descripcion": "",
     "precio": 14900,
+    "categoria": "aceites esenciales",
+    "stock": "con stock",
+    "imagen": "assets/productos/512070004.jpg"
+  },
+  {
+    "id": "512076666",
+    "nombre": "Energy - sushi",
+    "medida": "10 ml/g",
+    "descripcion": "",
+    "precio": 23900,
     "categoria": "aceites esenciales",
     "stock": "con stock",
     "imagen": "assets/productos/512070004.jpg"
