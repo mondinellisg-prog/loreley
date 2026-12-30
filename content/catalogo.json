@@ -3569,15 +3569,5 @@
     "categoria": "aceites esenciales",
     "stock": "con stock",
     "imagen": "assets/productos/512070004.jpg"
-  },
-  {
-    "id": "512076666",
-    "nombre": "Energy - sushi",
-    "categoria": "aceites esenciales",
-    "medida": "10 ml/g",
-    "precio": 23900,
-    "stock": "con stock",
-    "descripcion": "",
-    "imagen": "/assets/productos/18128504.jpg"
   }
 ]
