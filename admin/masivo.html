@@ -669,16 +669,18 @@
 
 
 
-// LÓGICA TAB 2: PARSER E IMPORTADOR INTELIGENTE DE CSV
+// LÓGICA TAB 2: PARSER Y MAPEO VISUAL DE CSV
+    let parsedCsvMatrix = [];
+
     function detectDelimiter(headerLine) {
       const commas = (headerLine.match(/,/g) || []).length;
       const semis = (headerLine.match(/;/g) || []).length;
       return semis > commas ? ';' : ',';
     }
 
-    function parseCSV(text) {
+    function parseCsvToMatrix(text) {
       const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim() !== '');
-      if (lines.length < 2) return [];
+      if (lines.length < 2) return { sep: ',', headers: [], rows: [] };
 
       const sep = detectDelimiter(lines[0]);
 
@@ -702,42 +704,12 @@
         return result;
       }
 
-      const headers = splitLine(lines[0]).map(h => normalizeText(h));
-      const idxId = headers.findIndex(h => h === 'id' || h === 'codigo' || h === 'sku');
-      const idxNombre = headers.findIndex(h => h === 'nombre' || h === 'producto' || h === 'titulo');
-      const idxMedida = headers.findIndex(h => h.includes('ml') || h.includes('medida') || h.includes('contenido'));
-      const idxDesc = headers.findIndex(h => h.includes('desc'));
-      const idxPrecio = headers.findIndex(h => h.includes('precio') || h.includes('valor'));
-      const idxCat = headers.findIndex(h => h.includes('cat'));
-      const idxStock = headers.findIndex(h => h.includes('stock') || h.includes('estado'));
-      const idxImg = headers.findIndex(h => h.includes('img') || h.includes('imagen') || h.includes('foto'));
-
+      const headers = splitLine(lines[0]);
       const rows = [];
       for (let i = 1; i < lines.length; i++) {
-        const cols = splitLine(lines[i]);
-        const id = cols[idxId >= 0 ? idxId : 0] || '';
-        const nombre = cols[idxNombre >= 0 ? idxNombre : 1] || '';
-        if (!id && !nombre) continue;
-
-        const rawMedida = cols[idxMedida >= 0 ? idxMedida : 2] || '';
-        const medida = rawMedida
-          ? (rawMedida.toLowerCase().includes('ml') || rawMedida.toLowerCase().includes('g') ? rawMedida : `${rawMedida} ml/g`)
-          : '';
-
-        const descripcion = cols[idxDesc >= 0 ? idxDesc : 3] || '';
-        const precio = cleanArgentinePrice(cols[idxPrecio >= 0 ? idxPrecio : 4]);
-        const categoria = normalizeText(cols[idxCat >= 0 ? idxCat : 5] || '');
-        const rawStock = normalizeText(cols[idxStock >= 0 ? idxStock : 6] || 'con stock');
-        const stock = (rawStock.includes('sin') || rawStock.includes('agotado') || rawStock === 'no') ? 'sin stock' : 'con stock';
-
-        let rawImg = cols[idxImg >= 0 ? idxImg : 7] || `${id}.jpg`;
-        if (rawImg && !rawImg.includes('/') && !rawImg.startsWith('http')) {
-          rawImg = `assets/productos/${rawImg}`;
-        }
-
-        rows.push({ id: String(id), nombre, medida, descripcion, precio, categoria, stock, imagen: rawImg });
+        rows.push(splitLine(lines[i]));
       }
-      return rows;
+      return { sep, headers, rows };
     }
 
     function cleanArgentinePrice(val) {
@@ -747,6 +719,56 @@
       if (/,\d{1,2}$/.test(s)) s = s.replace(/,\d{1,2}$/, '');
       if (/\.\d{1,2}$/.test(s)) s = s.replace(/\.\d{1,2}$/, '');
       return parseInt(s.replace(/[.,]/g, ''), 10) || 0;
+    }
+
+    function setupColumnMapper(headers, sampleRow, sep, rowCount) {
+      const normHeaders = headers.map(h => normalizeText(h));
+      const findIdx = (keywords) => normHeaders.findIndex(h => keywords.some(k => h === k || h.includes(k)));
+
+      const autoMap = {
+        mapId: findIdx(['id', 'codigo', 'cod', 'sku', 'art']),
+        mapPrice: findIdx(['precio', 'valor', 'pvp', 'importe', 'monto', 'lista']),
+        mapName: findIdx(['nombre', 'producto', 'titulo', 'detalle']),
+        mapStock: findIdx(['stock', 'estado', 'disp']),
+        mapCat: findIdx(['cat', 'linea', 'rubro']),
+        mapMedida: findIdx(['ml', 'medida', 'contenido', 'presentacion', 'gramo']),
+        mapDesc: findIdx(['desc', 'modo']),
+        mapImg: findIdx(['img', 'imagen', 'foto'])
+      };
+
+      const fieldConfig = [
+        { id: 'mapId', required: true },
+        { id: 'mapPrice', required: true },
+        { id: 'mapName', required: false },
+        { id: 'mapStock', required: false },
+        { id: 'mapCat', required: false },
+        { id: 'mapMedida', required: false },
+        { id: 'mapDesc', required: false },
+        { id: 'mapImg', required: false }
+      ];
+
+      fieldConfig.forEach(cfg => {
+        const sel = document.getElementById(cfg.id);
+        sel.innerHTML = '';
+
+        const emptyOpt = document.createElement('option');
+        emptyOpt.value = '-1';
+        emptyOpt.textContent = cfg.required ? '-- Seleccionar columna --' : '-- No viene en este archivo --';
+        sel.appendChild(emptyOpt);
+
+        headers.forEach((h, idx) => {
+          const opt = document.createElement('option');
+          opt.value = String(idx);
+          const sample = sampleRow && sampleRow[idx] ? ` (ej: ${String(sampleRow[idx]).slice(0, 18)})` : '';
+          opt.textContent = `${h || 'Columna ' + (idx + 1)}${sample}`;
+          sel.appendChild(opt);
+        });
+
+        sel.value = autoMap[cfg.id] >= 0 ? String(autoMap[cfg.id]) : '-1';
+      });
+
+      document.getElementById('csvMetaInfo').textContent = `${rowCount} filas · Separador "${sep}"`;
+      document.getElementById('csvMappingBox').classList.remove('hidden');
     }
 
     document.getElementById('csvFileInput').addEventListener('change', (e) => {
@@ -760,27 +782,81 @@
       const reader = new FileReader();
       reader.onload = (ev) => {
         loadedCsvText = ev.target.result;
-        analyzeCsvFile();
+        const parsed = parseCsvToMatrix(loadedCsvText);
+        if (parsed.rows.length === 0) {
+          return showAlert('El archivo parece estar vacío o no tiene filas de datos.', 'error');
+        }
+        parsedCsvMatrix = parsed.rows;
+        setupColumnMapper(parsed.headers, parsed.rows[0], parsed.sep, parsed.rows.length);
+        document.getElementById('csvPreviewBox').classList.add('hidden');
+        document.getElementById('applyCsvBtn').classList.add('hidden');
+        hideAlert();
       };
       reader.readAsText(file, 'UTF-8');
     });
 
     function analyzeCsvFile() {
       hideAlert();
-      if (!loadedCsvText) {
+      if (!parsedCsvMatrix || parsedCsvMatrix.length === 0) {
         return showAlert('Primero seleccioná un archivo .CSV desde tu computadora.', 'error');
       }
 
-      const incoming = parseCSV(loadedCsvText);
+      const idxId = parseInt(document.getElementById('mapId').value, 10);
+      const idxPrice = parseInt(document.getElementById('mapPrice').value, 10);
+      const idxName = parseInt(document.getElementById('mapName').value, 10);
+      const idxStock = parseInt(document.getElementById('mapStock').value, 10);
+      const idxCat = parseInt(document.getElementById('mapCat').value, 10);
+      const idxMedida = parseInt(document.getElementById('mapMedida').value, 10);
+      const idxDesc = parseInt(document.getElementById('mapDesc').value, 10);
+      const idxImg = parseInt(document.getElementById('mapImg').value, 10);
+
+      if (idxId < 0 || idxPrice < 0) {
+        return showAlert('Indicá cuál columna corresponde a "Código / ID" y cuál a "Precio".', 'error');
+      }
+
+      const incoming = parsedCsvMatrix.map(cols => {
+        const id = (cols[idxId] || '').trim();
+        if (!id) return null;
+
+        const precio = cleanArgentinePrice(cols[idxPrice]);
+        const nombre = idxName >= 0 ? (cols[idxName] || '').trim() : null;
+        const descripcion = idxDesc >= 0 ? (cols[idxDesc] || '').trim() : null;
+        const categoria = idxCat >= 0 ? normalizeText(cols[idxCat] || '') : null;
+
+        let medida = null;
+        if (idxMedida >= 0) {
+          const rawMed = (cols[idxMedida] || '').trim();
+          medida = rawMed
+            ? (rawMed.toLowerCase().includes('ml') || rawMed.toLowerCase().includes('g') ? rawMed : `${rawMed} ml/g`)
+            : '';
+        }
+
+        let stock = null;
+        if (idxStock >= 0) {
+          const rawStock = normalizeText(cols[idxStock] || 'con stock');
+          stock = (rawStock.includes('sin') || rawStock.includes('agotado') || rawStock === 'no') ? 'sin stock' : 'con stock';
+        }
+
+        let imagen = null;
+        if (idxImg >= 0) {
+          let rawImg = (cols[idxImg] || '').trim();
+          if (rawImg && !rawImg.includes('/') && !rawImg.startsWith('http')) {
+            rawImg = `assets/productos/${rawImg}`;
+          }
+          imagen = rawImg || `assets/productos/${id}.jpg`;
+        }
+
+        return { id, precio, nombre, stock, categoria, medida, descripcion, imagen };
+      }).filter(Boolean);
+
       if (incoming.length === 0) {
-        return showAlert('No se pudieron leer productos válidos en ese archivo CSV.', 'error');
+        return showAlert('No se encontraron códigos/IDs válidos en la columna elegida.', 'error');
       }
 
       const keepMedia = document.getElementById('optKeepMedia').checked;
       const updateNameStock = document.getElementById('optUpdateNameStock').checked;
       const missingOutOfStock = document.getElementById('optMissingOutOfStock').checked;
 
-      // Mapear existentes por ID (manejar posibles IDs repetidos conservando orden)
       const existingMap = new Map();
       currentProducts.forEach((p, idx) => {
         const key = String(p.id).trim();
@@ -800,40 +876,51 @@
         seenIncomingIds.add(key);
 
         if (existingMap.has(key)) {
-          const indices = existingMap.get(key);
-          indices.forEach(idx => {
+          existingMap.get(key).forEach(idx => {
             const old = merged[idx];
-            const priceChanged = old.precio !== inc.precio;
-            const nameChanged = updateNameStock && old.nombre !== inc.nombre;
-            const stockChanged = updateNameStock && old.stock !== inc.stock;
+            const finalPrice = inc.precio > 0 ? inc.precio : old.precio;
+            const finalName = (updateNameStock && inc.nombre) ? inc.nombre : old.nombre;
+            const finalStock = (updateNameStock && inc.stock !== null) ? inc.stock : old.stock;
 
-            const updatedItem = {
+            const priceChanged = old.precio !== finalPrice;
+            const nameChanged = old.nombre !== finalName;
+            const stockChanged = old.stock !== finalStock;
+
+            merged[idx] = {
               ...old,
-              precio: inc.precio || old.precio,
-              nombre: updateNameStock && inc.nombre ? inc.nombre : old.nombre,
-              stock: updateNameStock ? inc.stock : old.stock,
-              medida: keepMedia ? (old.medida || inc.medida) : (inc.medida || old.medida),
-              descripcion: keepMedia ? (old.descripcion || inc.descripcion) : inc.descripcion,
-              categoria: keepMedia ? (old.categoria || inc.categoria) : (inc.categoria || old.categoria),
-              imagen: keepMedia ? (old.imagen || inc.imagen) : (inc.imagen || old.imagen)
+              precio: finalPrice,
+              nombre: finalName,
+              stock: finalStock,
+              medida: (!keepMedia && inc.medida !== null) ? inc.medida : (old.medida || inc.medida || ''),
+              descripcion: (!keepMedia && inc.descripcion !== null) ? inc.descripcion : (old.descripcion || inc.descripcion || ''),
+              categoria: (!keepMedia && inc.categoria) ? inc.categoria : (old.categoria || inc.categoria || ''),
+              imagen: (!keepMedia && inc.imagen) ? inc.imagen : (old.imagen || inc.imagen || `assets/productos/${key}.jpg`)
             };
-
-            merged[idx] = updatedItem;
 
             if (priceChanged || nameChanged || stockChanged) {
               updatedCount++;
               if (diffRows.length < 60) {
-                diffRows.push({ type: 'ACTUALIZADO', id: old.id, nombre: updatedItem.nombre, oldPrice: old.precio, newPrice: updatedItem.precio });
+                diffRows.push({ type: 'ACTUALIZADO', id: old.id, nombre: finalName, oldPrice: old.precio, newPrice: finalPrice });
               }
             } else {
               unchangedCount++;
             }
           });
         } else {
-          merged.push(inc);
+          const newProd = {
+            id: key,
+            nombre: inc.nombre || `Producto ${key}`,
+            medida: inc.medida || '',
+            descripcion: inc.descripcion || '',
+            precio: inc.precio,
+            categoria: inc.categoria || 'cuidados basicos',
+            stock: inc.stock || 'con stock',
+            imagen: inc.imagen || `assets/productos/${key}.jpg`
+          };
+          merged.push(newProd);
           addedCount++;
           if (diffRows.length < 60) {
-            diffRows.push({ type: 'NUEVO', id: inc.id, nombre: inc.nombre, oldPrice: null, newPrice: inc.precio });
+            diffRows.push({ type: 'NUEVO', id: key, nombre: newProd.nombre, oldPrice: null, newPrice: newProd.precio });
           }
         }
       });
@@ -924,7 +1011,4 @@
     }
   </script>
 </body>
-
-
-
 </html>
